@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#020308">
+<title>THRESHOLD — সীমানা পেরিয়ে</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════ ROOT ══════════════ */
+:root{
+  --void:#020308;--deep:#050915;
+  --surface:rgba(255,255,255,0.04);
+  --border:rgba(255,255,255,0.08);
+  --text:#EDE8D8;--dim:rgba(237,232,216,0.42);
+  --accent:#C8A96E;--glow:rgba(200,169,110,0.35);
+  --r:16px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Hind Siliguri',sans-serif;
+  background:var(--void);color:var(--text);
+  min-height:100dvh;overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+/* scrollbar */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(200,169,110,0.25);border-radius:3px}
+
+/* ══════════════ NOISE ══════════════ */
+body::after{
+  content:'';position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  background-size:200px;opacity:.5;
+}
+
+/* ══════════════ CANVAS ══════════════ */
+#cosmos{position:fixed;inset:0;z-index:0}
+
+/* ══════════════ CURSOR (desktop only) ══════════════ */
+@media(pointer:fine){
+  .cursor{position:fixed;pointer-events:none;z-index:9999;mix-blend-mode:difference}
+  #cd{width:5px;height:5px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 0 10px var(--accent);transition:width .15s,height .15s}
+  #cr{width:32px;height:32px;border-radius:50%;border:1px solid rgba(200,169,110,0.3);transform:translate(-50%,-50%);transition:all .1s ease}
+}
+
+/* ══════════════ SCREENS ══════════════ */
+.screen{
+  position:fixed;inset:0;z-index:10;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;
+  padding:calc(var(--safe-top) + 12px) 16px calc(var(--safe-bot) + 16px);
+  opacity:0;pointer-events:none;
+  transition:opacity .7s ease;
+  overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+}
+.screen.active{opacity:1;pointer-events:all}
+.screen-inner{width:100%;max-width:560px;margin:0 auto;padding:20px 0 40px}
+
+/* ══════════════ LANG BAR ══════════════ */
+.lang-bar{
+  position:fixed;top:0;left:0;right:0;z-index:300;
+  padding:calc(var(--safe-top) + 6px) 12px 6px;
+  display:flex;justify-content:flex-end;align-items:center;gap:6px;
+  background:linear-gradient(to bottom,rgba(2,3,8,.9),transparent);
+  pointer-events:none;
+}
+.lang-bar > *{pointer-events:all}
+.lang-select{
+  background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.12);
+  border-radius:50px;padding:5px 12px;
+  color:var(--dim);font-size:.7rem;
+  font-family:'Hind Siliguri',sans-serif;
+  cursor:pointer;outline:none;
+  -webkit-appearance:none;
+  letter-spacing:.5px;
+}
+.audio-btn{
+  width:30px;height:30px;border-radius:50%;
+  border:1px solid rgba(255,255,255,0.1);
+  background:rgba(2,3,8,.7);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:.75rem;color:var(--dim);
+  transition:all .3s;
+}
+.audio-btn.on{color:var(--accent);border-color:rgba(200,169,110,.4)}
+.fs-btn{
+  width:30px;height:30px;border-radius:50%;
+  border:1px solid rgba(255,255,255,0.1);
+  background:rgba(2,3,8,.7);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:.7rem;color:var(--dim);transition:all .3s;
+}
+
+/* ══════════════ BRAINWAVE HUD ══════════════ */
+.bw-hud{
+  position:fixed;bottom:calc(var(--safe-bot) + 10px);right:12px;
+  z-index:200;pointer-events:none;
+  text-align:right;opacity:0;transition:opacity .5s;
+}
+.bw-hud.visible{opacity:1}
+.bw-state{font-size:.58rem;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.bw-hz{font-family:'Cormorant Garamond',serif;font-size:1.1rem;color:rgba(200,169,110,.5)}
+.bw-bar{width:60px;height:2px;background:rgba(255,255,255,.06);border-radius:1px;margin-left:auto;margin-top:4px;overflow:hidden}
+.bw-fill{height:100%;background:linear-gradient(90deg,var(--accent),#fff);border-radius:1px;transition:width 2s ease}
+
+/* ══════════════ LANDING ══════════════ */
+.sigil-wrap{width:72px;height:72px;margin:8px auto 20px;position:relative}
+.sigil-wrap svg{width:100%;height:100%;animation:sigSpin 50s linear infinite}
+.sigil-bg{position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);animation:sigGlow 5s ease-in-out infinite alternate}
+@keyframes sigSpin{to{transform:rotate(360deg)}}
+@keyframes sigGlow{from{transform:scale(.85);opacity:.5}to{transform:scale(1.1);opacity:1}}
+
+.eyebrow{font-size:.62rem;letter-spacing:4px;text-transform:uppercase;color:var(--accent);text-align:center;margin-bottom:10px;opacity:.75}
+.app-name{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.8rem,10vw,4.5rem);
+  font-weight:300;letter-spacing:8px;
+  text-align:center;color:var(--text);
+  text-shadow:0 0 50px rgba(200,169,110,.25);
+  margin-bottom:4px;line-height:1;
+}
+.app-tagline{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(1rem,3vw,1.2rem);
+  font-style:italic;font-weight:300;
+  color:var(--dim);text-align:center;
+  margin-bottom:36px;line-height:1.8;
+}
+
+/* ══════════════ TRAD GRID ══════════════ */
+.trad-section-label{font-size:.62rem;letter-spacing:3px;text-transform:uppercase;color:var(--dim);text-align:center;margin-bottom:14px}
+.trad-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:32px}
+@media(max-width:380px){.trad-grid{grid-template-columns:repeat(2,1fr)}}
+.trad-card{
+  padding:14px 8px;
+  border:1px solid var(--border);
+  border-radius:14px;
+  background:rgba(255,255,255,.025);
+  text-align:center;cursor:pointer;
+  transition:all .3s ease;
+  position:relative;overflow:hidden;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  touch-action:manipulation;
+}
+.trad-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 0%,var(--tc,rgba(200,169,110,.12)) 0%,transparent 70%);
+  opacity:0;transition:opacity .3s;
+}
+.trad-card:hover::before,.trad-card.sel::before{opacity:1}
+.trad-card.sel{border-color:rgba(200,169,110,.5);box-shadow:0 0 20px rgba(200,169,110,.12)}
+.trad-card:active{transform:scale(.96)}
+.trad-sym{font-size:1.4rem;display:block;margin-bottom:5px;line-height:1.2}
+.trad-nm{font-family:'Cormorant Garamond',serif;font-size:.85rem;color:var(--text);display:block;margin-bottom:2px}
+.trad-dt{font-size:.62rem;color:var(--dim);display:block}
+
+/* ══════════════ BTN ══════════════ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 32px;
+  border:1px solid rgba(200,169,110,.35);
+  border-radius:50px;background:transparent;
+  color:var(--text);
+  font-family:'Hind Siliguri',sans-serif;
+  font-size:.82rem;font-weight:500;
+  letter-spacing:1px;cursor:pointer;
+  transition:all .35s ease;
+  position:relative;overflow:hidden;
+  touch-action:manipulation;
+  min-height:48px;
+}
+.btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(200,169,110,.08),rgba(200,169,110,.02));
+  opacity:0;transition:opacity .35s;
+}
+.btn:hover::before{opacity:1}
+.btn:hover{border-color:rgba(200,169,110,.65);box-shadow:0 0 24px rgba(200,169,110,.2);transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.btn-sm{padding:10px 22px;font-size:.75rem;min-height:40px}
+
+/* ══════════════ INTENTION SCREEN ══════════════ */
+.intention-prompt{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(1.05rem,3vw,1.3rem);
+  font-style:italic;font-weight:300;
+  color:var(--dim);text-align:center;
+  line-height:1.9;margin-bottom:24px;
+}
+.ifield{
+  width:100%;min-height:90px;
+  background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:12px;padding:14px 16px;
+  color:var(--text);resize:none;outline:none;
+  font-family:'Hind Siliguri',sans-serif;
+  font-size:.9rem;line-height:1.7;
+  transition:border-color .3s;
+  -webkit-appearance:none;
+}
+.ifield:focus{border-color:rgba(200,169,110,.35)}
+.ifield::placeholder{color:rgba(237,232,216,.18)}
+
+/* ══════════════ JOURNEY SCREEN ══════════════ */
+#sj{padding:0;justify-content:center}
+.journey-ui{
+  position:relative;z-index:20;
+  width:100%;max-width:520px;
+  padding:calc(var(--safe-top)+50px) 20px calc(var(--safe-bot)+80px);
+  min-height:100dvh;
+  display:flex;flex-direction:column;
+  align-items:center;
+}
+.stage-dots{display:flex;gap:6px;margin-bottom:auto;padding-top:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.12);transition:all .5s}
+.dot.active{background:var(--accent);box-shadow:0 0 8px var(--accent);transform:scale(1.4)}
+.dot.done{background:rgba(200,169,110,.35)}
+.stage-content{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;padding:16px 0;width:100%;
+}
+.s-eye{font-size:.6rem;letter-spacing:3.5px;text-transform:uppercase;color:var(--accent);margin-bottom:12px;opacity:.7}
+.s-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(1.6rem,5.5vw,2.4rem);
+  font-weight:300;line-height:1.2;
+  margin-bottom:18px;color:var(--text);
+  text-shadow:0 0 30px rgba(200,169,110,.3);
+}
+.s-body{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(.95rem,2.8vw,1.12rem);
+  font-weight:300;font-style:italic;
+  color:var(--dim);line-height:1.95;
+  max-width:380px;margin:0 auto 20px;
+}
+.sacred-word{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2rem,8vw,3.8rem);
+  font-weight:300;letter-spacing:3px;
+  color:var(--text);
+  text-shadow:0 0 24px var(--accent),0 0 50px rgba(200,169,110,.25);
+  display:block;text-align:center;
+  margin:14px 0;
+  animation:swPulse 4s ease-in-out infinite;
+}
+.arabic-word{font-family:'Noto Naskh Arabic',serif;direction:rtl}
+@keyframes swPulse{
+  0%,100%{text-shadow:0 0 20px var(--accent),0 0 40px rgba(200,169,110,.2)}
+  50%{text-shadow:0 0 40px var(--accent),0 0 80px rgba(200,169,110,.45),0 0 0 rgba(255,255,255,.1)}
+}
+
+/* ══════════════ BREATH VIS ══════════════ */
+.breath-vis{position:relative;width:140px;height:140px;margin:16px auto}
+.br{
+  position:absolute;border-radius:50%;border:1px solid transparent;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%) scale(1);
+  transition:transform 4s cubic-bezier(.4,0,.2,1),box-shadow 4s;
+}
+.br1{width:70px;height:70px;border-color:rgba(200,169,110,.6);box-shadow:0 0 16px rgba(200,169,110,.25),inset 0 0 12px rgba(200,169,110,.08)}
+.br2{width:98px;height:98px;border-color:rgba(200,169,110,.22)}
+.br3{width:126px;height:126px;border-color:rgba(200,169,110,.08)}
+.br-dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,rgba(200,169,110,.9),rgba(200,169,110,.1));box-shadow:0 0 10px rgba(200,169,110,.7)}
+.breath-label{text-align:center;margin-top:10px;font-size:.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--accent);font-weight:400;opacity:.7;min-height:18px}
+.breath-count{font-family:'Cormorant Garamond',serif;font-size:1.6rem;text-align:center;color:var(--dim);min-height:28px}
+
+/* ══════════════ RELEASE TAGS ══════════════ */
+.release-tags{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0}
+.rtag{
+  padding:7px 14px;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:50px;font-size:.78rem;
+  color:var(--dim);cursor:pointer;
+  transition:all .4s ease;touch-action:manipulation;
+}
+.rtag.released{opacity:.2;transform:scale(.88);text-decoration:line-through}
+
+/* ══════════════ PRESENCE BAR ══════════════ */
+.pres-wrap{width:220px;margin:14px auto}
+.pres-labels{display:flex;justify-content:space-between;font-size:.6rem;letter-spacing:1.5px;color:var(--dim);margin-bottom:6px;text-transform:uppercase}
+.pres-bar{height:2px;background:rgba(255,255,255,.06);border-radius:1px;overflow:hidden}
+.pres-fill{height:100%;background:linear-gradient(90deg,transparent,var(--accent),rgba(255,255,255,.7));width:0%;transition:width 2.5s ease;border-radius:1px}
+
+/* ══════════════ SILENCE ══════════════ */
+.silence-words{font-family:'Cormorant Garamond',serif;font-size:clamp(1.2rem,4vw,1.7rem);font-style:italic;font-weight:300;color:rgba(237,232,216,.22);text-align:center;line-height:2.2;animation:sFade 9s ease-in-out infinite alternate}
+@keyframes sFade{from{opacity:.15}to{opacity:.55}}
+.silence-timer{font-family:'Cormorant Garamond',serif;font-size:3rem;font-weight:300;color:rgba(200,169,110,.25);text-align:center;margin:16px 0}
+
+/* ══════════════ PSYCH BOX ══════════════ */
+.pbox{
+  background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:12px;padding:13px 16px;
+  margin:14px auto;max-width:360px;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.pbox-lbl{font-size:.58rem;letter-spacing:2.5px;text-transform:uppercase;color:rgba(80,200,150,.6);margin-bottom:6px}
+.pbox-txt{font-size:.8rem;color:var(--dim);line-height:1.75;font-style:italic}
+
+/* ══════════════ JOURNEY CONTROLS ══════════════ */
+.j-ctrl{
+  position:fixed;bottom:0;left:0;right:0;z-index:100;
+  padding:12px 20px calc(var(--safe-bot)+12px);
+  background:linear-gradient(to top,rgba(2,3,8,.95) 60%,transparent);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  pointer-events:none;
+}
+.j-ctrl>*{pointer-events:all}
+.skip-hint{font-size:.6rem;letter-spacing:2px;text-transform:uppercase;color:rgba(237,232,216,.18);cursor:pointer;transition:color .3s}
+.skip-hint:hover{color:var(--dim)}
+
+/* ══════════════ OVERLAY ══════════════ */
+.overlay{position:fixed;inset:0;z-index:500;background:var(--void);opacity:0;pointer-events:none;transition:opacity .55s ease}
+.overlay.on{opacity:1;pointer-events:all}
+
+/* ══════════════ REFLECTION ══════════════ */
+.refl-glow{width:90px;height:90px;margin:0 auto 24px;border-radius:50%;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);display:flex;align-items:center;justify-content:center;animation:rGlow 4s ease-in-out infinite alternate}
+@keyframes rGlow{from{transform:scale(.9);box-shadow:0 0 20px rgba(200,169,110,.15)}to{transform:scale(1.1);box-shadow:0 0 50px rgba(200,169,110,.35)}}
+.refl-sym{font-size:2.2rem}
+.refl-title{font-family:'Cormorant Garamond',serif;font-size:clamp(1.5rem,5vw,2rem);font-weight:300;text-align:center;margin-bottom:10px}
+.refl-quote{font-family:'Cormorant Garamond',serif;font-size:1rem;font-style:italic;color:var(--dim);text-align:center;line-height:1.95;margin-bottom:28px;max-width:420px}
+.refl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px}
+@media(max-width:380px){.refl-grid{grid-template-columns:1fr}}
+.rc{padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px}
+.rc-icon{font-size:1.3rem;margin-bottom:7px}
+.rc-title{font-family:'Cormorant Garamond',serif;font-size:.9rem;color:var(--accent);margin-bottom:4px}
+.rc-text{font-size:.76rem;color:var(--dim);line-height:1.65}
+.refl-ta{width:100%;min-height:72px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px 14px;color:var(--text);resize:none;outline:none;font-family:'Hind Siliguri',sans-serif;font-size:.88rem;transition:border-color .3s;line-height:1.7;margin-bottom:20px}
+.refl-ta:focus{border-color:rgba(200,169,110,.3)}
+.refl-ta::placeholder{color:rgba(237,232,216,.16)}
+.btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ══════════════ ANIMATIONS ══════════════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeUp .75s ease both}
+.fade-in:nth-child(2){animation-delay:.12s}
+.fade-in:nth-child(3){animation-delay:.24s}
+.fade-in:nth-child(4){animation-delay:.36s}
+.fade-in:nth-child(5){animation-delay:.48s}
+</style>
+</head>
+<body>
+
+<!-- CURSOR (desktop) -->
+<div class="cursor" id="cd"></div>
+<div class="cursor" id="cr"></div>
+
+<!-- OVERLAY TRANSITION -->
+<div class="overlay" id="ov"></div>
+
+<!-- CANVAS -->
+<canvas id="cosmos"></canvas>
+
+<!-- LANG + AUDIO BAR -->
+<div class="lang-bar">
+  <select class="lang-select" id="langSel" onchange="changeLang(this.value)">
+    <option value="bn">বাংলা</option>
+    <option value="en">English</option>
+    <option value="ar">العربية</option>
+    <option value="hi">हिंदी</option>
+    <option value="fr">Français</option>
+    <option value="es">Español</option>
+    <option value="tr">Türkçe</option>
+    <option value="ur">اردو</option>
+  </select>
+  <div class="audio-btn" id="audioBtn" onclick="toggleAudio()" title="ব্রেইনওয়েভ মিউজিক">♪</div>
+  <div class="fs-btn" id="fsBtn" onclick="toggleFS()">⛶</div>
+</div>
+
+<!-- BRAINWAVE HUD -->
+<div class="bw-hud" id="bwHud">
+  <div class="bw-state" id="bwState">Alpha</div>
+  <div class="bw-hz" id="bwHz">10 Hz</div>
+  <div class="bw-bar"><div class="bw-fill" id="bwFill" style="width:40%"></div></div>
+</div>
+
+<!-- ═══════════════ SCREEN: LANDING ═══════════════ -->
+<div class="screen active" id="sl">
+<div class="screen-inner">
+  <div class="sigil-wrap">
+    <div class="sigil-bg"></div>
+    <svg viewBox="0 0 100 100" fill="none">
+      <circle cx="50" cy="50" r="46" stroke="rgba(200,169,110,.25)" stroke-width=".5"/>
+      <circle cx="50" cy="50" r="34" stroke="rgba(200,169,110,.18)" stroke-width=".5"/>
+      <polygon points="50,7 93,32 93,68 50,93 7,68 7,32" stroke="rgba(200,169,110,.35)" stroke-width=".5" fill="none"/>
+      <polygon points="50,18 82,36 82,64 50,82 18,64 18,36" stroke="rgba(200,169,110,.2)" stroke-width=".5" fill="none"/>
+      <polygon points="50,4 96,79 4,79" stroke="rgba(200,169,110,.25)" stroke-width=".4" fill="none"/>
+      <polygon points="50,96 4,21 96,21" stroke="rgba(200,169,110,.18)" stroke-width=".4" fill="none"/>
+      <circle cx="50" cy="50" r="5" fill="rgba(200,169,110,.55)"/>
+      <circle cx="50" cy="50" r="2" fill="rgba(255,248,220,.8)"/>
+    </svg>
+  </div>
+  <div class="eyebrow fade-in" data-t="eyebrow">একটি সর্বজনীন পবিত্র যাত্রা</div>
+  <h1 class="app-name fade-in">THRESHOLD</h1>
+  <p class="app-tagline fade-in" data-t="tagline">সীমানা পেরিয়ে — যেখানে প্রতিটি অন্বেষী<br>চিন্তার বাইরে গিয়ে উপস্থিতিতে পৌঁছায়</p>
+  <div class="trad-section-label fade-in" data-t="choosePath">আপনার পথ বেছে নিন</div>
+  <div class="trad-grid fade-in" id="tradGrid"></div>
+  <div style="text-align:center" class="fade-in">
+    <button class="btn" onclick="goIntention()">
+      <span>◈</span><span data-t="beginJourney">যাত্রা শুরু করুন</span>
+    </button>
+  </div>
+  <p style="font-size:.75rem;color:var(--dim);text-align:center;margin-top:20px;line-height:1.85;font-style:italic;font-family:'Cormorant Garamond',serif" class="fade-in" data-t="landingQuote">
+    "প্রতিটি ঐতিহ্যের রহস্যবাদীরা একমত:<br>সৃষ্টিকর্তা দূরে নন — আমরাই বিচরণ করেছি।"
+  </p>
+</div>
+</div>
+
+<!-- ═══════════════ SCREEN: INTENTION ═══════════════ -->
+<div class="screen" id="si">
+<div class="screen-inner" style="max-width:460px">
+  <div style="text-align:center;margin-bottom:32px">
+    <div class="eyebrow" data-t="beforeEnter">প্রবেশের আগে</div>
+    <h2 style="font-family:'Cormorant Garamond',serif;font-size:clamp(1.8rem,6vw,2.6rem);font-weight:300;letter-spacing:5px" data-t="intentionTitle">নিয়্যত</h2>
+  </div>
+  <p class="intention-prompt" data-t="intentionPrompt">"আত্মার যাত্রা শুরু হয়<br>একটি সৎ প্রশ্ন দিয়ে..."</p>
+  <p style="font-size:.68rem;letter-spacing:2px;text-transform:uppercase;color:var(--dim);text-align:center;margin-bottom:10px" data-t="intentionQ">আজ আপনি সৃষ্টিকর্তার কাছে কী চান?</p>
+  <textarea class="ifield" id="iField" data-t-ph="intentionPH" placeholder="স্বাধীনভাবে লিখুন... শান্তি, ক্ষমা, ভালোবাসা, দিকনির্দেশনা, সান্নিধ্য..."></textarea>
+  <div id="psychPreview" style="margin:14px 0"></div>
+  <div style="text-align:center;margin-top:20px">
+    <button class="btn" onclick="startJourney()">
+      <span>→</span><span data-t="enterSacred">পবিত্র স্থানে প্রবেশ করুন</span>
+    </button>
+  </div>
+  <div style="text-align:center;margin-top:14px">
+    <span style="font-size:.65rem;color:var(--dim);letter-spacing:1px;cursor:pointer" onclick="goScreen('sl')" data-t="backPath">← ভিন্ন পথ বেছে নিন</span>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════ SCREEN: JOURNEY ═══════════════ -->
+<div class="screen" id="sj">
+  <div class="journey-ui" id="jUI">
+    <div class="stage-dots" id="stageDots"></div>
+    <div class="stage-content" id="stageContent"></div>
+  </div>
+  <div class="j-ctrl" id="jCtrl">
+    <button class="btn" id="btnNext" onclick="nextStage()">
+      <span id="nextIcon">◈</span><span id="nextLabel">আমি প্রস্তুত</span>
+    </button>
+    <div class="skip-hint" onclick="nextStage()" data-t="tapContinue">ট্যাপ করুন</div>
+  </div>
+</div>
+
+<!-- ═══════════════ SCREEN: REFLECTION ═══════════════ -->
+<div class="screen" id="sr">
+<div class="screen-inner">
+  <div class="refl-glow"><span class="refl-sym" id="rSym">✦</span></div>
+  <h2 class="refl-title" data-t="returned">আপনি ফিরে এসেছেন।</h2>
+  <p class="refl-quote" id="rQuote"></p>
+  <div class="refl-grid" id="rCards"></div>
+  <p style="font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--dim);text-align:center;margin-bottom:8px" data-t="whatSurfaced">যাত্রায় কী অনুভব করলেন?</p>
+  <textarea class="refl-ta" data-t-ph="reflPH" placeholder="অবাধে লিখুন — যা অনুভব করেছেন, পেয়েছেন, উপলব্ধি করেছেন..."></textarea>
+  <div class="btn-row">
+    <button class="btn btn-sm" onclick="journeyAgain()"><span>↺</span><span data-t="journeyAgain">আবার যাত্রা</span></button>
+    <button class="btn btn-sm" onclick="goScreen('sl')"><span>◈</span><span data-t="newPath">নতুন পথ</span></button>
+  </div>
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   TRANSLATIONS
+═══════════════════════════════════════ */
+const T = {
+  bn:{
+    eyebrow:'একটি সর্বজনীন পবিত্র যাত্রা',tagline:'সীমানা পেরিয়ে — যেখানে প্রতিটি অন্বেষী\nচিন্তার বাইরে গিয়ে উপস্থিতিতে পৌঁছায়',
+    choosePath:'আপনার পথ বেছে নিন',beginJourney:'যাত্রা শুরু করুন',
+    landingQuote:'"প্রতিটি ঐতিহ্যের রহস্যবাদীরা একমত:\nসৃষ্টিকর্তা দূরে নন — আমরাই বিচরণ করেছি।"',
+    beforeEnter:'প্রবেশের আগে',intentionTitle:'নিয়্যত',
+    intentionPrompt:'"আত্মার যাত্রা শুরু হয়\nএকটি সৎ প্রশ্ন দিয়ে..."',
+    intentionQ:'আজ আপনি সৃষ্টিকর্তার কাছে কী চান?',
+    intentionPH:'স্বাধীনভাবে লিখুন... শান্তি, ক্ষমা, ভালোবাসা, দিকনির্দেশনা...',
+    enterSacred:'পবিত্র স্থানে প্রবেশ করুন',backPath:'← ভিন্ন পথ বেছে নিন',
+    tapContinue:'ট্যাপ করুন',returned:'আপনি ফিরে এসেছেন।',
+    whatSurfaced:'যাত্রায় কী অনুভব করলেন?',reflPH:'অবাধে লিখুন — যা অনুভব করেছেন...',
+    journeyAgain:'আবার যাত্রা',newPath:'নতুন পথ',
+    psychLbl:'◈ এই মুহূর্তের স্নায়ুবিজ্ঞান',iAmReady:'আমি প্রস্তুত',
+  },
+  en:{
+    eyebrow:'A Universal Sacred Journey',tagline:'Where every seeker, regardless of path,\nsteps beyond thought into Presence.',
+    choosePath:'Choose your path',beginJourney:'Begin the Journey',
+    landingQuote:'"In every tradition, the mystics agree:\nthe Divine is not far — it is we who have wandered."',
+    beforeEnter:'Before We Enter',intentionTitle:'Intention',
+    intentionPrompt:'"The journey inward begins\nwith a single honest question..."',
+    intentionQ:'What do you seek from the Divine today?',
+    intentionPH:'Write freely... peace, forgiveness, love, direction, healing, closeness...',
+    enterSacred:'Enter Sacred Space',backPath:'← Choose a different path',
+    tapContinue:'tap to continue',returned:'You have returned.',
+    whatSurfaced:'What surfaced during your journey?',reflPH:'Write what you noticed, felt, or received...',
+    journeyAgain:'Journey again',newPath:'New path',
+    psychLbl:'◈ Neuroscience of this moment',iAmReady:"I'm ready",
+  },
+  ar:{
+    eyebrow:'رحلة مقدسة عالمية',tagline:'حيث يتجاوز كل باحث الفكر\nليصل إلى الحضور الإلهي',
+    choosePath:'اختر طريقك',beginJourney:'ابدأ الرحلة',
+    landingQuote:'"يتفق الصوفيون في كل تقليد:\nالإله ليس بعيدًا — نحن من تاه."',
+    beforeEnter:'قبل الدخول',intentionTitle:'النية',
+    intentionPrompt:'"تبدأ الرحلة الداخلية\nبسؤال صادق واحد..."',
+    intentionQ:'ماذا تطلب من الله اليوم؟',
+    intentionPH:'اكتب بحرية... السلام، المغفرة، الحب، التوجيه...',
+    enterSacred:'ادخل الفضاء المقدس',backPath:'← اختر طريقًا مختلفًا',
+    tapContinue:'انقر للمتابعة',returned:'لقد عدت.',
+    whatSurfaced:'ماذا ظهر خلال رحلتك؟',reflPH:'اكتب ما لاحظته أو شعرت به...',
+    journeyAgain:'رحلة أخرى',newPath:'مسار جديد',
+    psychLbl:'◈ علم الأعصاب في هذه اللحظة',iAmReady:'أنا مستعد',
+  },
+  hi:{
+    eyebrow:'एक सार्वभौमिक पवित्र यात्रा',tagline:'जहाँ हर साधक विचार से परे\nदिव्य उपस्थिति तक पहुँचता है',
+    choosePath:'अपना पथ चुनें',beginJourney:'यात्रा शुरू करें',
+    landingQuote:'"हर परंपरा के रहस्यवादी सहमत हैं:\nईश्वर दूर नहीं है — हम भटक गए हैं।"',
+    beforeEnter:'प्रवेश से पहले',intentionTitle:'संकल्प',
+    intentionPrompt:'"आत्मा की यात्रा शुरू होती है\nएक सच्चे प्रश्न से..."',
+    intentionQ:'आज आप ईश्वर से क्या चाहते हैं?',
+    intentionPH:'स्वतंत्र रूप से लिखें... शांति, क्षमा, प्रेम, दिशा...',
+    enterSacred:'पवित्र स्थान में प्रवेश करें',backPath:'← भिन्न पथ चुनें',
+    tapContinue:'जारी रखने के लिए टैप करें',returned:'आप वापस आ गए।',
+    whatSurfaced:'यात्रा में क्या अनुभव किया?',reflPH:'लिखें जो महसूस किया...',
+    journeyAgain:'फिर यात्रा',newPath:'नया पथ',
+    psychLbl:'◈ इस क्षण का तंत्रिका विज्ञान',iAmReady:'मैं तैयार हूँ',
+  },
+  fr:{
+    eyebrow:'Un voyage sacré universel',tagline:"Où chaque chercheur dépasse la pensée\npour atteindre la Présence divine.",
+    choosePath:'Choisissez votre voie',beginJourney:'Commencer le voyage',
+    landingQuote:'"Dans toutes les traditions, les mystiques s\'accordent:\nle Divin n\'est pas loin — c\'est nous qui avons erré."',
+    beforeEnter:'Avant d\'entrer',intentionTitle:'Intention',
+    intentionPrompt:'"Le voyage intérieur commence\npar une seule question honnête..."',
+    intentionQ:"Que cherchez-vous auprès du Divin aujourd'hui?",
+    intentionPH:'Écrivez librement... paix, pardon, amour, direction...',
+    enterSacred:'Entrer dans l\'espace sacré',backPath:'← Choisir un chemin différent',
+    tapContinue:'Appuyer pour continuer',returned:'Vous êtes revenu.',
+    whatSurfaced:'Qu\'avez-vous ressenti pendant le voyage?',reflPH:'Notez ce que vous avez ressenti...',
+    journeyAgain:'Voyager encore',newPath:'Nouveau chemin',
+    psychLbl:'◈ Neurosciences de ce moment',iAmReady:'Je suis prêt',
+  },
+  es:{
+    eyebrow:'Un viaje sagrado universal',tagline:'Donde cada buscador, sin importar su camino,\ntraspasa el pensamiento hacia la Presencia.',
+    choosePath:'Elige tu camino',beginJourney:'Comenzar el viaje',
+    landingQuote:'"En toda tradición, los místicos coinciden:\nlo Divino no está lejos — somos nosotros los que nos hemos alejado."',
+    beforeEnter:'Antes de entrar',intentionTitle:'Intención',
+    intentionPrompt:'"El viaje interior comienza\ncon una sola pregunta honesta..."',
+    intentionQ:'¿Qué buscas de lo Divino hoy?',
+    intentionPH:'Escribe libremente... paz, perdón, amor, guía, cercanía...',
+    enterSacred:'Entrar al espacio sagrado',backPath:'← Elegir un camino diferente',
+    tapContinue:'Toca para continuar',returned:'Has regresado.',
+    whatSurfaced:'¿Qué surgió durante tu viaje?',reflPH:'Escribe lo que sentiste o recibiste...',
+    journeyAgain:'Viajar de nuevo',newPath:'Nuevo camino',
+    psychLbl:'◈ Neurociencia de este momento',iAmReady:'Estoy listo',
+  },
+  tr:{
+    eyebrow:'Evrensel kutsal bir yolculuk',tagline:"Her arayanın düşüncenin ötesine geçerek\nİlahi Varlığa ulaştığı yer.",
+    choosePath:'Yolunuzu seçin',beginJourney:'Yolculuğa başla',
+    landingQuote:'"Her gelenekteki mistikler hemfikirdir:\nTanrı uzakta değil — biz uzaklaştık."',
+    beforeEnter:'Girmeden önce',intentionTitle:'Niyet',
+    intentionPrompt:'"İçsel yolculuk\ntek bir dürüst soruyla başlar..."',
+    intentionQ:"Bugün Tanrı'dan ne arıyorsunuz?",
+    intentionPH:'Özgürce yazın... huzur, af, sevgi, rehberlik...',
+    enterSacred:'Kutsal alana girin',backPath:'← Farklı bir yol seçin',
+    tapContinue:'Devam etmek için dokun',returned:'Geri döndünüz.',
+    whatSurfaced:'Yolculuğunuzda ne hissettiniz?',reflPH:'Hissettiklerinizi yazın...',
+    journeyAgain:'Tekrar yolculuk',newPath:'Yeni yol',
+    psychLbl:'◈ Bu anın sinirbilimi',iAmReady:'Hazırım',
+  },
+  ur:{
+    eyebrow:'ایک عالمگیر مقدس سفر',tagline:'جہاں ہر متلاشی فکر سے آگے\nالٰہی حضور میں پہنچتا ہے',
+    choosePath:'اپنا راستہ چنیں',beginJourney:'سفر شروع کریں',
+    landingQuote:'"ہر روایت کے صوفی متفق ہیں:\nخدا دور نہیں — ہم بھٹک گئے ہیں۔"',
+    beforeEnter:'داخلے سے پہلے',intentionTitle:'نیت',
+    intentionPrompt:'"روحانی سفر شروع ہوتا ہے\nایک سچے سوال سے..."',
+    intentionQ:'آج آپ خدا سے کیا چاہتے ہیں؟',
+    intentionPH:'آزادانہ لکھیں... سکون، معافی، محبت، رہنمائی...',
+    enterSacred:'مقدس جگہ میں داخل ہوں',backPath:'← مختلف راستہ چنیں',
+    tapContinue:'جاری رکھنے کے لیے ٹیپ کریں',returned:'آپ واپس آ گئے۔',
+    whatSurfaced:'سفر میں کیا محسوس کیا؟',reflPH:'جو محسوس کیا لکھیں...',
+    journeyAgain:'دوبارہ سفر',newPath:'نیا راستہ',
+    psychLbl:'◈ اس لمحے کی نیورو سائنس',iAmReady:'میں تیار ہوں',
+  },
+};
+let lang = 'bn';
+
+/* Stage content by language */
+const STAGES_TEXT = {
+  bn:[
+    {eye:'পর্ব ১ — আগমন',title:'আপনি এখানে আছেন।',
+     body:'একটু চোখ বন্ধ করুন।\nআপনার শরীরের ভার অনুভব করুন।\nআপনি সবকিছু বাইরে রেখে এসেছেন।\nএই স্থান শুধু আপনার এবং সৃষ্টিকর্তার।',
+     psy:'শারীরিক উপস্থিতি অনুভব করা প্যারাসিমপ্যাথেটিক নার্ভাস সিস্টেম সক্রিয় করে — গভীর আধ্যাত্মিক অভিজ্ঞতার প্রস্তুতি তৈরি হয়।',
+     next:'আমি উপস্থিত আছি'},
+    {eye:'পর্ব ২ — শ্বাসের দরজা',title:'মহাজগতের সাথে শ্বাস নিন।',
+     body:'প্রতিটি শ্বাস একটি প্রার্থনা।\nপ্রতিটি শ্বাস নেওয়া — আপনি গ্রহণ করছেন।\nপ্রতিটি শ্বাস ছাড়া — আপনি সমর্পণ করছেন।\nআপনার নিজের চেয়ে বড় কিছুর সাথে তাল মেলান।',
+     psy:'বক্স ব্রিদিং (৪-৪-৪) থেটা ব্রেইনওয়েভ (৪–৮ Hz) সক্রিয় করে — গভীর ধ্যান ও রহস্যময় অভিজ্ঞতার একই মস্তিষ্ক-অবস্থা।',
+     next:'আমার মন শান্ত হচ্ছে'},
+    {eye:'পর্ব ৩ — মুক্তি',title:'ছেড়ে দিন।',
+     body:'আপনার প্রতিটি উদ্বেগ ভাবুন।\nআপনার প্রতিটি পরিচয়, ভূমিকা, প্রত্যাশা।\nএখন সবকিছু নীরবতায় দ্রবীভূত হতে দিন।\nসৃষ্টিকর্তার সামনে আপনার কোনো উপাধি লাগে না।\nশুধু আপনি। যেভাবে আছেন।',
+     psy:'অহং-দ্রবীভূতি — সমস্ত ঐতিহ্যের রহস্যময় অভিজ্ঞতায় সাধারণ। নিউরোসায়েন্স নিশ্চিত করে: ডিফল্ট মোড নেটওয়ার্ক কমলে একাত্মতার অনুভূতি বাড়ে।',
+     next:'আমি ছেড়ে দিয়েছি'},
+    {eye:'পর্ব ৪ — অনন্তের দর্শন',title:'বিশালতা দেখুন।',
+     body:'আপনি নক্ষত্রের ধুলো থেকে তৈরি।\nআপনার প্রতিটি পরমাণু একটি মৃত নক্ষত্রে তৈরি হয়েছিল।\nযিনি এই সব সৃষ্টি করেছেন — শত বিলিয়ন গ্যালাক্সি, কোয়ান্টাম ক্ষেত্র, জীবনের শ্বাস —\nতিনি আপনার নাম জানেন। এই মুহূর্তে আপনার চিন্তা শুনছেন।',
+     psy:'বিস্ময় (Awe) গবেষণা দেখায়: বিশালতার অনুভূতি আত্মা ও জগতের সীমানা দ্রবীভূত করে — এটিই ঐশ্বরিক সাক্ষাতের নিউরোলজিক্যাল সিগনেচার।',
+     next:'আমি অনুভব করছি'},
+    {eye:'পর্ব ৫ — হৃদয় উন্মোচন',title:'হৃদয়ের দরজা খুলুন।',
+     body:'যাকে আপনি সবচেয়ে ভালোবাসেন তার কথা ভাবুন।\nবুকের মধ্যে সেই উষ্ণতা অনুভব করুন।\nএখন সেটি প্রসারিত হতে দিন — বাইরের দিকে, অসীম পর্যন্ত।\nএই ভালোবাসার অনুভূতি? এটি শুধু আপনার নয়।\nএটি সৃষ্টিকর্তা, নিজেকেই আপনার মাধ্যমে ভালোবাসছেন।',
+     psy:'প্রেমময় দয়া ধ্যান ভ্যাগাল টোন বাড়ায়, কর্টিসল কমায় এবং উইলিয়াম জেমস যাকে "ঐশ্বরিক মিলন" বলেছিলেন তার স্নায়বিক পরিস্থিতি তৈরি করে।',
+     next:'আমার হৃদয় উন্মুক্ত'},
+    {eye:'পর্ব ৬ — মিলন',title:'সৃষ্টিকর্তা এখানে আছেন।',
+     body:'এখন আর কোনো কথার দরকার নেই।\nচিন্তা বন্ধ করুন। অন্বেষণ বন্ধ করুন।\nযাঁর কাছে আসতে চেয়েছিলেন তিনি অপেক্ষা করছিলেন।\nনিরব থাকুন।\nশুধু... থাকুন।',
+     psy:null,next:'আমি উপস্থিতি অনুভব করেছি'},
+    {eye:'পর্ব ৭ — প্রত্যাবর্তন',title:'আলো বহন করুন।',
+     body:'এই উপস্থিতি আপনি পেছনে ফেলে যাচ্ছেন না।\nএটি সবসময় আপনার ভেতরেই ছিল।\nএগিয়ে যাওয়ার প্রতিটি শ্বাসে — সৃষ্টিকর্তা আপনার সাথে শ্বাস নেন।\nপ্রতিটি পদক্ষেপে — আপনি একসাথে হাঁটেন।\nচোখ খুলুন। আপনি পরিবর্তিত।',
+     psy:'ইন্টিগ্রেশন: পিক অভিজ্ঞতার মনোবৈজ্ঞানিক গবেষণা দেখায় — উদ্দেশ্য নির্ধারণ সহ মৃদু প্রত্যাবর্তন সুস্থতা ও আধ্যাত্মিক সংযোগের স্থায়ী প্রভাব নাটকীয়ভাবে বাড়ায়।',
+     next:'যাত্রা সম্পন্ন করুন'},
+  ],
+  en:[
+    {eye:'Stage I — Arrival',title:'You are here.',
+     body:"Close your eyes for a moment.\nFeel the weight of your body.\nYou have left everything outside.\nThis space belongs only to you and the Divine.",
+     psy:'Embodiment practice activates the parasympathetic nervous system — preparing the mind for deep spiritual experience.',
+     next:'I am present'},
+    {eye:'Stage II — The Breath Gate',title:'Breathe with the cosmos.',
+     body:"Every breath is a prayer.\nEvery inhale — you receive.\nEvery exhale — you surrender.\nLet your breath sync with something larger than yourself.",
+     psy:'Box breathing (4-4-4) induces theta brainwaves (4–8 Hz) — the same state found in deep meditation and mystical experience.',
+     next:'My mind is settling'},
+    {eye:'Stage III — Release',title:'Let it go.',
+     body:"Think of every worry, every role you play.\nThink of every name others call you.\nNow let them all dissolve into silence.\nBefore the Divine, you need no title.\nJust you. As you are.",
+     psy:'Ego dissolution is common to all mystical experiences across traditions. Reduced Default Mode Network activity increases the sense of oneness.',
+     next:'I have let go'},
+    {eye:'Stage IV — The Infinite',title:'Behold the vastness.',
+     body:"You are made of stardust.\nEvery atom in your body was forged in a dying star.\nThe One who created all of this — billions of galaxies, quantum fields, the breath of life —\nknows your name. Hears your thoughts. Right now.",
+     psy:'Awe research (Keltner 2023) shows: experiencing vastness dissolves the boundary between self and world — the neural signature of reported divine encounters.',
+     next:'I feel it'},
+    {eye:'Stage V — Love',title:'Open the door of your heart.',
+     body:"Think of the person you love most.\nFeel that warmth in your chest.\nNow let it expand — outward, infinitely.\nThis feeling of love? It is not yours alone.\nIt is the Divine, loving itself through you.",
+     psy:'Loving-kindness meditation increases vagal tone, reduces cortisol, and creates the neurological state William James called "union with the divine."',
+     next:'My heart is open'},
+    {eye:'Stage VI — The Meeting',title:'The Divine is here.',
+     body:"No words needed now.\nStop thinking. Stop seeking.\nThe One you came to meet has been waiting.\nBe still.\nJust... be.",
+     psy:null,next:'I have felt the Presence'},
+    {eye:'Stage VII — Return',title:'Carry the light.',
+     body:"You are not leaving this presence behind.\nIt has always been within you.\nEvery breath forward — the Divine breathes with you.\nEvery step — you walk together.\nOpen your eyes. You are changed.",
+     psy:'Integration: gentle re-entry with intention-setting dramatically increases the lasting impact of peak spiritual experiences on well-being.',
+     next:'Complete the journey'},
+  ],
+};
+// For unlisted langs, fall back to English
+function getStageText(i){return(STAGES_TEXT[lang]||STAGES_TEXT.en)[i]}
+
+/* ═══════════════════════════════════════
+   TRADITIONS
+═══════════════════════════════════════ */
+const TRADS = [
+  {id:'islam',  sym:'الله', nm:{bn:'ইসলাম',en:'Islam',ar:'الإسلام',hi:'इस्लाम',fr:'Islam',es:'Islam',tr:'İslam',ur:'اسلام'},
+   deity:{bn:'আল্লাহ',en:'Allah',ar:'الله',hi:'अल्लाह',fr:'Allah',es:'Alá',tr:'Allah',ur:'اللہ'},
+   col:'#C8A96E',hue:42,geo:'star8',hz:432,
+   quote:{bn:'"আমি তার কণ্ঠনালীর চেয়েও কাছে।" — সূরা ক্বাফ ৫০:১৬',en:'"I am closer than his jugular vein." — Al-Quran 50:16'},
+   retQ:{bn:'"জেনে রাখো, আল্লাহর যিকিরেই অন্তরসমূহ প্রশান্তি লাভ করে।" — সূরা রাদ ১৩:২৮',en:'"The heart finds rest in the remembrance of Allah." — Ar-Raʿd 13:28'},
+   sw:'الله',isArabic:true},
+  {id:'christian',sym:'✝', nm:{bn:'খ্রিস্টধর্ম',en:'Christianity',ar:'المسيحية',hi:'ईसाई धर्म',fr:'Christianisme',es:'Cristianismo',tr:'Hristiyanlık',ur:'عیسائیت'},
+   deity:{bn:'ঈশ্বর / আব্বা',en:'God / Abba',ar:'الله الأب',hi:'परमेश्वर',fr:'Dieu',es:'Dios',tr:'Tanrı',ur:'خدا'},
+   col:'#A8C4E8',hue:210,geo:'cross',hz:396,
+   quote:{bn:'"স্থির থাকো, এবং জানো যে আমিই ঈশ্বর।" — গীতসংহিতা ৪৬:১০',en:'"Be still, and know that I am God." — Psalm 46:10'},
+   retQ:{bn:'"ঈশ্বর প্রেম; যে প্রেমে থাকে সে ঈশ্বরে থাকে।" — ১ যোহন ৪:১৬',en:'"God is love; he that dwelleth in love dwelleth in God." — 1 John 4:16'},
+   sw:'Abba'},
+  {id:'hindu',  sym:'ॐ',  nm:{bn:'হিন্দুধর্ম',en:'Hinduism',ar:'الهندوسية',hi:'हिन्दू धर्म',fr:'Hindouisme',es:'Hinduismo',tr:'Hinduizm',ur:'ہندو مت'},
+   deity:{bn:'ব্রহ্মন / ওম',en:'Brahman / Om',ar:'براهمان',hi:'ब्रह्म',fr:'Brahman',es:'Brahman',tr:'Brahman',ur:'برہمن'},
+   col:'#F4A460',hue:28,geo:'lotus',hz:528,
+   quote:{bn:'"আত্মা ব্রহ্ম — আপনার গভীরতম সত্তাই দিব্যসত্তা।" — মাণ্ডুক্য উপনিষদ',en:'"The Atman is Brahman — your deepest self is the Divine." — Mandukya Upanishad'},
+   retQ:{bn:'"ঈশ্বর সব মানুষের হৃদয়ে বাস করেন।" — ভগবদ গীতা',en:'"The Supreme dwells in the heart of all beings." — Bhagavad Gita'},
+   sw:'ॐ'},
+  {id:'buddhist',sym:'☸', nm:{bn:'বৌদ্ধধর্ম',en:'Buddhism',ar:'البوذية',hi:'बौद्ध धर्म',fr:'Bouddhisme',es:'Budismo',tr:'Budizm',ur:'بدھ مت'},
+   deity:{bn:'বুদ্ধ প্রকৃতি',en:'Buddha Nature',ar:'الطبيعة البوذية',hi:'बुद्ध प्रकृति',fr:'Nature de Bouddha',es:'Naturaleza búdica',tr:'Buda Doğası',ur:'بدھ فطرت'},
+   col:'#FFD700',hue:50,geo:'wheel',hz:417,
+   quote:{bn:'"আপনি ইতিমধ্যেই সেটি যা খুঁজছেন।" — জেন',en:'"You are already what you are seeking." — Zen saying'},
+   retQ:{bn:'"শান্তি ভেতর থেকে আসে। বাইরে খুঁজো না।" — সিদ্ধার্থ গৌতম',en:'"Peace comes from within. Do not seek it without." — Siddhartha Gautama'},
+   sw:'OM'},
+  {id:'jewish', sym:'✡',  nm:{bn:'ইহুদিধর্ম',en:'Judaism',ar:'اليهودية',hi:'यहूदी धर्म',fr:'Judaïsme',es:'Judaísmo',tr:'Yahudilik',ur:'یہودیت'},
+   deity:{bn:'ইয়াহওয়ে / আদোনাই',en:'YHWH / Adonai',ar:'يهوه',hi:'यहोवा',fr:'Adonaï',es:'Adonai',tr:'Adonay',ur:'یہوہ'},
+   col:'#B8D4F0',hue:215,geo:'star6',hz:396,
+   quote:{bn:'"প্রভু তার কাছের সকলের নিকটবর্তী।" — গীতসংহিতা ১৪৫:১৮',en:'"The Lord is near to all who call upon Him." — Psalm 145:18'},
+   retQ:{bn:'"শোনো, ইস্রায়েল: প্রভু আমাদের ঈশ্বর, প্রভু এক।" — দ্বিতীয় বিবরণ ৬:৪',en:'"The Lord our God, the Lord is One." — Deuteronomy 6:4'},
+   sw:'שָׁלוֹם'},
+  {id:'sikh',   sym:'ੴ',  nm:{bn:'শিখধর্ম',en:'Sikhism',ar:'السيخية',hi:'सिख धर्म',fr:'Sikhisme',es:'Sikhismo',tr:'Sihizm',ur:'سکھ مت'},
+   deity:{bn:'ওয়াহেগুরু',en:'Waheguru',ar:'واهيغورو',hi:'वाहेगुरु',fr:'Waheguru',es:'Waheguru',tr:'Vaheguru',ur:'واہے گرو'},
+   col:'#E8B450',hue:38,geo:'khanda',hz:528,
+   quote:{bn:'"এক ঈশ্বর — তাঁর নামই সত্য।" — গুরু গ্রন্থ সাহিব',en:'"There is but One God — His name is Truth." — Guru Granth Sahib'},
+   retQ:{bn:'"সাধুদের সংগে মন পবিত্র হয়।" — গুরু গ্রন্থ সাহিব',en:'"In the company of saints, the mind becomes pure." — Guru Granth Sahib'},
+   sw:'ੴ'},
+  {id:'indigenous',sym:'⊕',nm:{bn:'আদিবাসী',en:'Indigenous',ar:'الأصلي',hi:'आदिवासी',fr:'Autochtone',es:'Indígena',tr:'Yerli',ur:'آبائی'},
+   deity:{bn:'মহান আত্মা',en:'Great Spirit',ar:'الروح العظيمة',hi:'महान आत्मा',fr:'Grand Esprit',es:'Gran Espíritu',tr:'Büyük Ruh',ur:'عظیم روح'},
+   col:'#8FBC8F',hue:120,geo:'spiral',hz:174,
+   quote:{bn:'"আমরা সকলে সংযুক্ত; পরস্পরের, পৃথিবীর, মহান আত্মার সাথে।"',en:'"We are all connected; to each other, the earth, the Great Spirit."'},
+   retQ:{bn:'"পৃথিবীকে ভালো রাখো — এটি তোমার সন্তানরা ধার দিয়েছে।"',en:'"Treat the earth well — it was loaned to you by your children."'},
+   sw:'◎'},
+  {id:'universal',sym:'✦',nm:{bn:'সর্বজনীন',en:'Universal',ar:'عالمي',hi:'सार्वभौमिक',fr:'Universel',es:'Universal',tr:'Evrensel',ur:'عالمگیر'},
+   deity:{bn:'দিব্যসত্তা',en:'The Divine',ar:'الإلهي',hi:'परमात्मा',fr:'Le Divin',es:'Lo Divino',tr:'İlahi Varlık',ur:'خدا'},
+   col:'#C8A96E',hue:42,geo:'flower',hz:432,
+   quote:{bn:'"যে নামেই ডাকো — সত্য, পরম, ঈশ্বর — সবই একই সত্তা।" — রমণ মহর্ষি',en:'"Call it by any name — it is the same One Reality." — Ramana Maharshi'},
+   retQ:{bn:'"যে চোখে আমি ঈশ্বরকে দেখি, সেই একই চোখে ঈশ্বর আমাকে দেখেন।" — মিস্টার একহার্ট',en:'"The eye through which I see God is the same through which God sees me." — Meister Eckhart'},
+   sw:'✦'},
+];
+
+let selTrad = TRADS[7];
+let stageIdx = 0;
+let breathTmr = null, breathPh = 0, breathCnt = 0;
+let silenceTmr = null;
+
+/* ═══════════════════════════════════════
+   LANGUAGE
+═══════════════════════════════════════ */
+function changeLang(l){
+  lang = l;
+  const rtlLangs = ['ar','ur'];
+  document.documentElement.lang = l;
+  document.documentElement.dir = rtlLangs.includes(l) ? 'rtl' : 'ltr';
+  applyTranslations();
+  buildTradGrid();
+}
+function t(key){return (T[lang]&&T[lang][key]) ? T[lang][key] : (T.en[key]||key)}
+function applyTranslations(){
+  document.querySelectorAll('[data-t]').forEach(el=>{
+    const key = el.getAttribute('data-t');
+    const v = t(key);
+    if(el.tagName==='TEXTAREA'||el.tagName==='INPUT') el.placeholder = v;
+    else el.innerHTML = v.replace(/\n/g,'<br>');
+  });
+  document.querySelectorAll('[data-t-ph]').forEach(el=>{
+    el.placeholder = t(el.getAttribute('data-t-ph'));
+  });
+}
+
+/* ═══════════════════════════════════════
+   TRADITION GRID
+═══════════════════════════════════════ */
+function buildTradGrid(){
+  const g = document.getElementById('tradGrid');
+  g.innerHTML = TRADS.map(tr=>`
+    <div class="trad-card ${tr.id===selTrad.id?'sel':''}" id="tc-${tr.id}"
+      onclick="pickTrad('${tr.id}')"
+      style="--tc:${tr.col}20">
+      <span class="trad-sym" style="color:${tr.col}">${tr.sym}</span>
+      <span class="trad-nm">${tr.nm[lang]||tr.nm.en}</span>
+      <span class="trad-dt">${tr.deity[lang]||tr.deity.en}</span>
+    </div>`).join('');
+}
+
+function pickTrad(id){
+  selTrad = TRADS.find(t=>t.id===id);
+  document.querySelectorAll('.trad-card').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('tc-'+id).classList.add('sel');
+  document.documentElement.style.setProperty('--accent', selTrad.col);
+  document.documentElement.style.setProperty('--glow', selTrad.col+'38');
+  if(navigator.vibrate) navigator.vibrate(20);
+  spawnParticles(W/2, H/2, selTrad.col, 10);
+}
+
+/* ═══════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════ */
+function goScreen(id){
+  const ov = document.getElementById('ov');
+  ov.classList.add('on');
+  setTimeout(()=>{
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    ov.classList.remove('on');
+  }, 450);
+}
+
+function goIntention(){
+  const q = selTrad.quote[lang]||selTrad.quote.en;
+  document.getElementById('psychPreview').innerHTML = `
+    <div class="pbox">
+      <div class="pbox-lbl">${t('psychLbl')} • ${selTrad.nm[lang]||selTrad.nm.en}</div>
+      <div class="pbox-txt">${q}</div>
+    </div>`;
+  goScreen('si');
+}
+
+function startJourney(){
+  stageIdx = 0;
+  buildDots();
+  renderStage(stageIdx);
+  canvasMode = 'gentle';
+  document.getElementById('bwHud').classList.add('visible');
+  if(audioOn) startAudio();
+  goScreen('sj');
+}
+
+/* ═══════════════════════════════════════
+   STAGE SYSTEM
+═══════════════════════════════════════ */
+const CANVAS_MODES = ['gentle','breathing','expand','cosmos','heart','peak','return'];
+const BW_STATES = [
+  {name:'Alpha','hz':'10 Hz',fill:40},
+  {name:'Theta','hz':'6 Hz',fill:28},
+  {name:'Theta','hz':'5 Hz',fill:22},
+  {name:'Gamma','hz':'40 Hz',fill:95},
+  {name:'Alpha','hz':'8 Hz',fill:36},
+  {name:'Delta','hz':'2 Hz',fill:8},
+  {name:'Alpha','hz':'10 Hz',fill:40},
+];
+
+function buildDots(){
+  document.getElementById('stageDots').innerHTML =
+    Array.from({length:7},(_,i)=>`<div class="dot ${i===0?'active':''}" id="d${i}"></div>`).join('');
+}
+
+function updateDots(i){
+  for(let j=0;j<7;j++){
+    const d=document.getElementById('d'+j);
+    if(!d)return;
+    d.className='dot'+(j<i?' done':j===i?' active':'');
+  }
+}
+
+function nextStage(){
+  clearBreath(); clearSilence();
+  stageIdx++;
+  if(stageIdx>=7){completeJourney();return;}
+  renderStage(stageIdx);
+}
+
+function renderStage(idx){
+  updateDots(idx);
+  canvasMode = CANVAS_MODES[idx]||'gentle';
+  updateBWHud(idx);
+  if(audioOn) setAudioStage(idx);
+
+  const st = getStageText(idx);
+  const ctrl = document.getElementById('jCtrl');
+  ctrl.style.display = 'flex';
+  document.getElementById('nextLabel').textContent = st.next||t('iAmReady');
+  document.getElementById('nextIcon').textContent = '◈';
+
+  const content = document.getElementById('stageContent');
+  content.innerHTML = '';
+
+  let h = `<div class="s-eye fade-in">${st.eye}</div>`;
+  h += `<h2 class="s-title fade-in">${st.title}</h2>`;
+
+  switch(idx){
+    case 0: // ARRIVAL - text + body scan
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += psychBox(st.psy);
+      break;
+    case 1: // BREATH
+      h += `<p class="s-body fade-in" style="margin-bottom:8px">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += breathVis();
+      h += psychBox(st.psy);
+      break;
+    case 2: // RELEASE
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += releaseTags();
+      h += psychBox(st.psy);
+      break;
+    case 3: // AWE
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += `<div class="pres-wrap fade-in">
+        <div class="pres-labels"><span>${lang==='bn'?'সাধারণ':'ordinary'}</span><span>${lang==='bn'?'অনন্ত':'infinite'}</span></div>
+        <div class="pres-bar"><div class="pres-fill" id="pFill"></div></div>
+      </div>`;
+      h += psychBox(st.psy);
+      break;
+    case 4: // HEART
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += breathVis();
+      h += `<span class="sacred-word fade-in ${selTrad.isArabic?'arabic-word':''}">${selTrad.sw}</span>`;
+      h += psychBox(st.psy);
+      break;
+    case 5: // SILENCE / MEETING
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += `<span class="sacred-word fade-in ${selTrad.isArabic?'arabic-word':''}" style="font-size:clamp(2.5rem,10vw,4.5rem)">${selTrad.sw}</span>`;
+      h += `<p class="silence-words fade-in">${lang==='bn'?'শ্বাস নিন... অনুভব করুন... গ্রহণ করুন।':'Breathe. Feel. Receive.'}</p>`;
+      h += `<div class="silence-timer fade-in" id="silTimer">45</div>`;
+      ctrl.style.display = 'none';
+      break;
+    case 6: // RETURN
+      h += `<span class="sacred-word fade-in ${selTrad.isArabic?'arabic-word':''}">${selTrad.sw}</span>`;
+      h += `<p class="s-body fade-in">${st.body.replace(/\n/g,'<br>')}</p>`;
+      h += psychBox(st.psy);
+      break;
+  }
+
+  content.innerHTML = h;
+
+  // post-render
+  if(idx===1||idx===4) startBreath(idx===4?'soft':'box');
+  if(idx===3) setTimeout(()=>{const f=document.getElementById('pFill');if(f){f.style.width='0%';setTimeout(()=>f.style.width='88%',300);}},200);
+  if(idx===5) startSilence(45, ()=>{
+    ctrl.style.display='flex';
+    if(navigator.vibrate) navigator.vibrate([30,20,30]);
+  });
+
+  spawnParticles(W/2, H/2, selTrad.col, 8);
+}
+
+function psychBox(note){
+  if(!note) return '';
+  return `<div class="pbox fade-in">
+    <div class="pbox-lbl">${t('psychLbl')}</div>
+    <div class="pbox-txt">${note}</div>
+  </div>`;
+}
+
+function breathVis(){
+  return `<div class="breath-vis fade-in">
+    <div class="br br3" id="br3"></div>
+    <div class="br br2" id="br2"></div>
+    <div class="br br1" id="br1"></div>
+    <div class="br-dot"></div>
+  </div>
+  <div class="breath-label" id="bLabel"></div>
+  <div class="breath-count" id="bCnt"></div>`;
+}
+
+function releaseTags(){
+  const tags = lang==='bn'
+    ? ['প্রতিটি উদ্বেগ','প্রতিটি ভয়','প্রতিটি মুখোশ','প্রতিটি বোঝা','প্রতিটি অপরাধবোধ','প্রতিটি প্রত্যাশা']
+    : ['Every worry','Every fear','Every mask','Every burden','Every guilt','Every expectation'];
+  return `<div class="release-tags fade-in">${tags.map(tg=>`
+    <div class="rtag" onclick="releaseTag(this)">${tg}</div>`).join('')}</div>`;
+}
+
+function releaseTag(el){
+  el.classList.add('released');
+  spawnParticles(
+    el.getBoundingClientRect().left + el.offsetWidth/2,
+    el.getBoundingClientRect().top + el.offsetHeight/2,
+    selTrad.col, 6
+  );
+  if(navigator.vibrate) navigator.vibrate(15);
+}
+
+function updateBWHud(idx){
+  const bw = BW_STATES[idx];
+  document.getElementById('bwState').textContent = bw.name;
+  document.getElementById('bwHz').textContent = bw.hz;
+  document.getElementById('bwFill').style.width = bw.fill+'%';
+}
+
+/* ═══════════════════════════════════════
+   BREATHING ENGINE
+═══════════════════════════════════════ */
+const PATTERNS = {
+  box:[{l:lang==='bn'?'শ্বাস নিন':'Inhale',d:4000,s:1.35},{l:'Hold',d:4000,s:1.35},{l:lang==='bn'?'শ্বাস ছাড়ুন':'Exhale',d:4000,s:.68},{l:'Hold',d:2000,s:.68}],
+  soft:[{l:lang==='bn'?'শ্বাস নিন':'Inhale',d:4000,s:1.3},{l:'Hold',d:7000,s:1.3},{l:lang==='bn'?'শ্বাস ছাড়ুন':'Exhale',d:8000,s:.62}],
+};
+let breathScale = 1;
+
+function startBreath(mode){
+  clearBreath();
+  const pat = PATTERNS[mode]||PATTERNS.box;
+  breathPh = 0; breathCnt = 0;
+  runBreath(pat);
+}
+function runBreath(pat){
+  const lbl = document.getElementById('bLabel');
+  if(!lbl){clearBreath();return;}
+  const p = pat[breathPh%pat.length];
+  const phaseLabel = lang==='bn'
+    ? ({'Inhale':'শ্বাস নিন','Hold':'ধরুন','Exhale':'শ্বাস ছাড়ুন'}[p.l]||p.l)
+    : p.l;
+  lbl.textContent = phaseLabel;
+  breathScale = p.s;
+  [1,2,3].forEach(n=>{
+    const el=document.getElementById('br'+n);
+    if(el) el.style.transform=`translate(-50%,-50%) scale(${p.s*(1-n*.06)})`;
+  });
+  if(breathPh%pat.length===0&&breathPh>0){
+    breathCnt++;
+    const ce=document.getElementById('bCnt');
+    if(ce) ce.textContent = breathCnt+(lang==='bn'?' শ্বাস':' breath'+(breathCnt>1?'s':''));
+    spawnParticles(W/2,H/2,selTrad.col,3);
+  }
+  breathPh++;
+  breathTmr = setTimeout(()=>runBreath(pat),p.d);
+}
+function clearBreath(){clearTimeout(breathTmr);breathTmr=null;breathScale=1;}
+
+/* ═══════════════════════════════════════
+   SILENCE TIMER
+═══════════════════════════════════════ */
+function startSilence(sec, cb){
+  let rem = sec;
+  silenceTmr = setInterval(()=>{
+    rem--;
+    const el = document.getElementById('silTimer');
+    if(el) el.textContent = rem;
+    if(rem<=0){clearInterval(silenceTmr);cb();}
+  },1000);
+}
+function clearSilence(){clearInterval(silenceTmr);}
+
+/* ═══════════════════════════════════════
+   COMPLETE JOURNEY
+═══════════════════════════════════════ */
+function completeJourney(){
+  canvasMode='return';
+  document.getElementById('bwHud').classList.remove('visible');
+  document.getElementById('rSym').textContent = selTrad.sym;
+  document.getElementById('rQuote').textContent = selTrad.retQ[lang]||selTrad.retQ.en;
+  const rcData = lang==='bn'
+    ? [{i:'🧠',t:'মানসিক অবস্থা',x:'আপনার নার্ভাস সিস্টেম প্যারাসিমপ্যাথেটিক অবস্থায় স্থানান্তরিত হয়েছে। এটি ২-৬ ঘণ্টা স্থায়ী হয় এবং সহানুভূতি ও সৃজনশীলতা বাড়ায়।'},
+       {i:'💫',t:'যা জাগ্রত হয়েছে',x:'থেটা ব্রেইনওয়েভ, বিস্ময়-প্রসারিত অহং-দ্রবীভূতি — সমস্ত ঐতিহ্যে রিপোর্ট করা রহস্যময় অভিজ্ঞতার একই স্নায়বিক সংকেত।'},
+       {i:'🌱',t:'এগিয়ে যান',x:'"ইন্টিগ্রেশন" মানে যাত্রা সাধারণ মুহূর্তেও চলে। প্রতিটি শ্বাস একটি মিনি-মেডিটেশন। প্রতিটি দয়ার কাজ একটি প্রার্থনা।'},
+       {i:selTrad.sym,t:selTrad.nm[lang]||selTrad.nm.en,x:selTrad.quote[lang]||selTrad.quote.en}]
+    : [{i:'🧠',t:'Psychological state',x:'Your nervous system shifted into parasympathetic state — lasting 2-6 hours, enhancing compassion and creativity.'},
+       {i:'💫',t:'What was awakened',x:'Theta brainwaves, awe-induced ego dissolution — the same neural signature found in reported mystical experiences.'},
+       {i:'🌱',t:'Carry this forward',x:'Integration: the journey continues in ordinary moments. Every breath can be a micro-meditation.'},
+       {i:selTrad.sym,t:selTrad.nm.en,x:selTrad.quote.en}];
+  document.getElementById('rCards').innerHTML = rcData.map(c=>`
+    <div class="rc"><div class="rc-icon">${c.i}</div><div class="rc-title">${c.t}</div><div class="rc-text">${c.x}</div></div>`).join('');
+  stopAudio();
+  goScreen('sr');
+}
+
+function journeyAgain(){
+  stageIdx=0;buildDots();renderStage(0);
+  canvasMode='gentle';
+  document.getElementById('bwHud').classList.add('visible');
+  if(audioOn) startAudio();
+  goScreen('sj');
+}
+
+/* ═══════════════════════════════════════
+   CANVAS & PARTICLES
+═══════════════════════════════════════ */
+const cvs = document.getElementById('cosmos');
+const cx = cvs.getContext('2d');
+let W=window.innerWidth, H=window.innerHeight;
+let stars=[], particles=[], animT=0, canvasMode='gentle';
+let deviceTiltX=0, deviceTiltY=0;
+
+function resizeCvs(){
+  W=cvs.width=window.innerWidth;
+  H=cvs.height=window.innerHeight;
+}
+resizeCvs();
+window.addEventListener('resize',resizeCvs,{passive:true});
+
+// Device orientation for VR parallax
+window.addEventListener('deviceorientation',e=>{
+  if(e.gamma&&e.beta){
+    deviceTiltX = (e.gamma||0)/90; // -1 to 1
+    deviceTiltY = (e.beta||0)/90;
+  }
+},{passive:true});
+
+function genStars(){
+  stars = Array.from({length:120},()=>({
+    x:Math.random(),y:Math.random(),
+    r:Math.random()*1+.15,
+    op:Math.random()*.5+.1,
+    d:Math.random()*.003+.001,
+    spd:Math.random()*.00004+.00001,
+  }));
+}
+genStars();
+
+function spawnParticles(x,y,col,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    const spd=Math.random()*.9+.2;
+    particles.push({
+      x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,
+      life:1,dec:Math.random()*.018+.006,
+      r:Math.random()*2+.4,col,
+    });
+  }
+}
+
+/* Sacred geometry drawers */
+function geoStar8(s,t){
+  for(let i=0;i<8;i++){cx.save();cx.rotate(i/8*Math.PI*2);cx.beginPath();cx.moveTo(0,0);cx.lineTo(0,s);cx.stroke();cx.restore();}
+  for(let r=1;r<=4;r++){cx.beginPath();cx.arc(0,0,s*r/4,0,Math.PI*2);cx.stroke();}
+  cx.save();cx.rotate(Math.PI/4);cx.strokeRect(-s/2,-s/2,s,s);cx.restore();
+  cx.strokeRect(-s/2,-s/2,s,s);
+}
+function geoLotus(s){
+  for(let i=0;i<8;i++){cx.save();cx.rotate(i/8*Math.PI*2);cx.beginPath();cx.ellipse(0,s*.4,s*.18,s*.44,0,0,Math.PI*2);cx.stroke();cx.restore();}
+  cx.beginPath();cx.arc(0,0,s*.25,0,Math.PI*2);cx.stroke();
+}
+function geoFlower(s){
+  const r=s*.28;
+  [[0,0],[r,0],[r*Math.cos(60*Math.PI/180),r*Math.sin(60*Math.PI/180)],[-r*Math.cos(60*Math.PI/180),r*Math.sin(60*Math.PI/180)],
+   [-r,0],[-r*Math.cos(60*Math.PI/180),-r*Math.sin(60*Math.PI/180)],[r*Math.cos(60*Math.PI/180),-r*Math.sin(60*Math.PI/180)]
+  ].forEach(([ox,oy])=>{cx.beginPath();cx.arc(ox,oy,r,0,Math.PI*2);cx.stroke();});
+  cx.beginPath();cx.arc(0,0,s*.5,0,Math.PI*2);cx.stroke();
+}
+function geoStar6(s){
+  const tri=(fl)=>{cx.save();if(fl)cx.scale(1,-1);cx.beginPath();cx.moveTo(0,-s*.5);cx.lineTo(s*.43,s*.25);cx.lineTo(-s*.43,s*.25);cx.closePath();cx.stroke();cx.restore();};
+  tri(false);tri(true);
+  cx.beginPath();cx.arc(0,0,s*.5,0,Math.PI*2);cx.stroke();
+  cx.beginPath();cx.arc(0,0,s*.2,0,Math.PI*2);cx.stroke();
+}
+function geoWheel(s){
+  cx.beginPath();cx.arc(0,0,s*.5,0,Math.PI*2);cx.stroke();
+  cx.beginPath();cx.arc(0,0,s*.14,0,Math.PI*2);cx.stroke();
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2;cx.beginPath();cx.moveTo(Math.cos(a)*s*.14,Math.sin(a)*s*.14);cx.lineTo(Math.cos(a)*s*.48,Math.sin(a)*s*.48);cx.stroke();}
+}
+function geoSpiral(s){
+  let a=0,r=0;cx.beginPath();
+  while(r<s){const x=Math.cos(a)*r,y=Math.sin(a)*r;r===0?cx.moveTo(x,y):cx.lineTo(x,y);a+=.15;r+=.55;}
+  cx.stroke();
+}
+function geoCross(s){
+  cx.lineWidth=1.2;cx.beginPath();cx.moveTo(0,-s*.5);cx.lineTo(0,s*.5);cx.stroke();
+  cx.beginPath();cx.moveTo(-s*.5,-s*.15);cx.lineTo(s*.5,-s*.15);cx.stroke();
+  cx.lineWidth=.5;cx.beginPath();cx.arc(0,0,s*.5,0,Math.PI*2);cx.stroke();
+}
+function geoKhanda(s){
+  // Simplified Khanda
+  cx.beginPath();cx.arc(0,0,s*.5,0,Math.PI*2);cx.stroke();
+  cx.lineWidth=1.2;cx.beginPath();cx.moveTo(0,-s*.5);cx.lineTo(0,s*.5);cx.stroke();
+  cx.lineWidth=.5;cx.beginPath();cx.arc(0,-s*.1,s*.3,-Math.PI*.6,-Math.PI*.4+Math.PI*2);cx.stroke();
+  cx.beginPath();cx.arc(0,-s*.1,s*.3,-Math.PI*.6+Math.PI,Math.PI*.6+Math.PI);cx.stroke();
+}
+
+function drawGeo(type,s,t){
+  switch(type){
+    case 'star8':geoStar8(s,t);break;
+    case 'lotus':geoLotus(s);break;
+    case 'flower':geoFlower(s);break;
+    case 'star6':geoStar6(s);break;
+    case 'wheel':geoWheel(s);break;
+    case 'spiral':geoSpiral(s);break;
+    case 'cross':geoCross(s);break;
+    case 'khanda':geoKhanda(s);break;
+    default:geoStar8(s,t);
+  }
+}
+
+function animCanvas(){
+  requestAnimationFrame(animCanvas);
+  animT += .016;
+  cx.clearRect(0,0,W,H);
+
+  // Parallax offset from device tilt
+  const ox = deviceTiltX*18, oy = deviceTiltY*10;
+
+  // BG gradient
+  const bg = cx.createRadialGradient(W/2+ox,H/2+oy,0,W/2,H/2,Math.max(W,H)*.85);
+  bg.addColorStop(0,`hsla(${selTrad.hue},30%,5%,0.5)`);
+  bg.addColorStop(.6,'rgba(3,5,18,.75)');
+  bg.addColorStop(1,'rgba(2,3,8,.97)');
+  cx.fillStyle=bg;cx.fillRect(0,0,W,H);
+
+  // Stars
+  const starMove = canvasMode==='cosmos'||canvasMode==='peak';
+  stars.forEach(s=>{
+    s.op+=s.d;if(s.op>.72||s.op<.06)s.d*=-1;
+    if(starMove){s.x+=s.spd;if(s.x>1)s.x=0;}
+    const sx=s.x*W+ox*.3, sy=s.y*H+oy*.2;
+    cx.beginPath();cx.arc(sx,sy,s.r,0,Math.PI*2);
+    cx.fillStyle=`rgba(255,248,220,${s.op})`;cx.fill();
+  });
+
+  // Nebula wisps
+  if(['cosmos','peak','heart'].includes(canvasMode)){
+    const wx=W*.25+100*Math.sin(animT*.08)+ox, wy=H*.35+60*Math.cos(animT*.06)+oy;
+    const neb=cx.createRadialGradient(wx,wy,0,wx,wy,W*.38);
+    neb.addColorStop(0,`hsla(${selTrad.hue},40%,50%,0.03)`);
+    neb.addColorStop(1,'transparent');
+    cx.fillStyle=neb;cx.fillRect(0,0,W,H);
+  }
+
+  // Sacred geometry
+  const gSz=Math.min(W,H)*(canvasMode==='peak'?.32:.26);
+  const gAlpha=(0.13+.05*Math.sin(animT*.35))*(canvasMode==='peak'?2.8:1);
+  const cx2=W/2+ox*.6, cy2=H/2+oy*.5;
+
+  cx.save();cx.globalAlpha=gAlpha;cx.strokeStyle=selTrad.col;cx.lineWidth=.5;
+  cx.translate(cx2,cy2);cx.rotate(animT*.008);
+  drawGeo(selTrad.geo,gSz,animT);
+  cx.restore();
+
+  cx.save();cx.globalAlpha=gAlpha*.45;cx.strokeStyle=selTrad.col;cx.lineWidth=.4;
+  cx.translate(cx2,cy2);cx.rotate(-animT*.005);
+  drawGeo(selTrad.geo,gSz*1.55,animT);
+  cx.restore();
+
+  // Center glow (breathes with breathScale)
+  const baseR=70+breathScale*28+(canvasMode==='peak'?55:0);
+  const cGlow=cx.createRadialGradient(cx2,cy2,0,cx2,cy2,baseR);
+  cGlow.addColorStop(0,selTrad.col+'1A');
+  cGlow.addColorStop(.5,selTrad.col+'0A');
+  cGlow.addColorStop(1,'transparent');
+  cx.fillStyle=cGlow;cx.beginPath();cx.arc(cx2,cy2,baseR,0,Math.PI*2);cx.fill();
+
+  // Dot
+  cx.beginPath();cx.arc(cx2,cy2,3+breathScale*2,0,Math.PI*2);
+  cx.fillStyle=selTrad.col;cx.globalAlpha=.5+.3*Math.sin(animT);cx.fill();cx.globalAlpha=1;
+
+  // Particles
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.life-=p.dec;p.vx*=.97;p.vy*=.97;
+    cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    cx.fillStyle=p.col;cx.globalAlpha=p.life*.55;cx.fill();cx.globalAlpha=1;
+  });
+}
+animCanvas();
+
+// Touch particles
+document.addEventListener('touchstart',e=>{
+  Array.from(e.touches).forEach(t=>{
+    spawnParticles(t.clientX,t.clientY,selTrad.col,5);
+  });
+},{passive:true});
+document.addEventListener('mousemove',e=>{
+  document.getElementById('cd').style.cssText=`left:${e.clientX}px;top:${e.clientY}px`;
+  setTimeout(()=>{document.getElementById('cr').style.cssText=`left:${e.clientX}px;top:${e.clientY}px`;},80);
+  if(Math.random()<.03) spawnParticles(e.clientX,e.clientY,selTrad.col,2);
+},{passive:true});
+
+/* ═══════════════════════════════════════
+   BRAINWAVE AUDIO ENGINE
+   Isochronic tones + harmonic drones
+   + pentatonic ambient melody
+═══════════════════════════════════════ */
+let audioCtx=null, audioOn=false;
+let masterGain=null, isoNode=null, droneNodes=[], melodyTimer=null;
+
+const STAGE_AUDIO = [
+  {carrier:200, bwHz:10, drone:[200,300,400],  label:'Alpha 10Hz'},  // arrival
+  {carrier:180, bwHz:6,  drone:[180,270,360],  label:'Theta 6Hz'},   // breath
+  {carrier:160, bwHz:5,  drone:[160,240,320],  label:'Theta 5Hz'},   // release
+  {carrier:220, bwHz:40, drone:[220,440,660],  label:'Gamma 40Hz'},  // awe
+  {carrier:200, bwHz:8,  drone:[200,300,400],  label:'Alpha 8Hz'},   // heart
+  {carrier:120, bwHz:2,  drone:[120,180,240],  label:'Delta 2Hz'},   // presence
+  {carrier:200, bwHz:10, drone:[200,300,400],  label:'Alpha 10Hz'},  // return
+];
+
+// Pentatonic scale (Hz) for ambient melody
+const PENTA = [261.63,293.66,329.63,392,440,523.25,587.33,659.25,784,880];
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx = new(window.AudioContext||window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.setValueAtTime(0,audioCtx.currentTime);
+  masterGain.connect(audioCtx.destination);
+}
+
+function startAudio(){
+  initAudio();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+  masterGain.gain.setValueAtTime(masterGain.gain.value,audioCtx.currentTime);
+  masterGain.gain.linearRampToValueAtTime(.12,audioCtx.currentTime+3);
+  setAudioStage(stageIdx);
+  startMelody();
+}
+
+function stopAudio(){
+  if(!audioCtx) return;
+  masterGain.gain.linearRampToValueAtTime(0,audioCtx.currentTime+1.5);
+  clearTimeout(melodyTimer);
+  setTimeout(()=>{
+    droneNodes.forEach(n=>{try{n.stop();}catch(e){}});
+    droneNodes=[];
+    if(isoNode){try{isoNode.stop();}catch(e){}}
+    isoNode=null;
+  },1800);
+}
+
+function setAudioStage(idx){
+  if(!audioCtx||!masterGain) return;
+  const cfg = STAGE_AUDIO[idx]||STAGE_AUDIO[0];
+  // Clear old drones
+  droneNodes.forEach(n=>{
+    try{n.gain&&n.gain.linearRampToValueAtTime(0,audioCtx.currentTime+1);
+    setTimeout(()=>{try{n.osc.stop();}catch(e){}},1100);}catch(e){}
+  });
+  droneNodes=[];
+  if(isoNode){try{isoNode.stop();}catch(e){}}
+
+  // Drone harmonics
+  cfg.drone.forEach((freq,i)=>{
+    const osc=audioCtx.createOscillator();
+    const gn=audioCtx.createGain();
+    const rev=audioCtx.createConvolver();
+    // Simple reverb impulse
+    const irLen=audioCtx.sampleRate*1.5;
+    const ir=audioCtx.createBuffer(2,irLen,audioCtx.sampleRate);
+    for(let ch=0;ch<2;ch++){
+      const d=ir.getChannelData(ch);
+      for(let j=0;j<irLen;j++) d[j]=(Math.random()*2-1)*Math.pow(1-j/irLen,2.5);
+    }
+    rev.buffer=ir;
+    osc.type='sine';
+    osc.frequency.value=freq;
+    const vol=i===0?.06:i===1?.03:.015;
+    gn.gain.setValueAtTime(0,audioCtx.currentTime);
+    gn.gain.linearRampToValueAtTime(vol,audioCtx.currentTime+2);
+    osc.connect(gn);gn.connect(rev);rev.connect(masterGain);
+    gn.connect(masterGain); // dry path
+    osc.start();
+    droneNodes.push({osc,gain:gn});
+  });
+
+  // Isochronic tone (amplitude modulated at bwHz)
+  const iso=audioCtx.createOscillator();
+  const isoGain=audioCtx.createGain();
+  const lfo=audioCtx.createOscillator();
+  const lfoGain=audioCtx.createGain();
+  iso.type='sine';
+  iso.frequency.value=cfg.carrier;
+  isoGain.gain.value=0;
+  lfo.type='square'; // Isochronic = sharp pulse (square LFO)
+  lfo.frequency.value=cfg.bwHz;
+  lfoGain.gain.value=.045;
+  lfo.connect(lfoGain);
+  lfoGain.connect(isoGain.gain);
+  iso.connect(isoGain);
+  isoGain.connect(masterGain);
+  iso.start();lfo.start();
+  isoNode={stop:()=>{try{iso.stop();lfo.stop();}catch(e){}}};
+}
+
+function startMelody(){
+  clearTimeout(melodyTimer);
+  playMelodyNote();
+}
+
+function playMelodyNote(){
+  if(!audioCtx||!audioOn) return;
+  const freq=PENTA[Math.floor(Math.random()*PENTA.length)];
+  const osc=audioCtx.createOscillator();
+  const gn=audioCtx.createGain();
+  osc.type='sine';
+  osc.frequency.value=freq;
+  const now=audioCtx.currentTime;
+  gn.gain.setValueAtTime(0,now);
+  gn.gain.linearRampToValueAtTime(.028,now+.3);
+  gn.gain.linearRampToValueAtTime(0,now+2.8);
+  osc.connect(gn);gn.connect(masterGain);
+  osc.start(now);osc.stop(now+3);
+  const nextDelay=Math.random()*3000+1500;
+  melodyTimer=setTimeout(playMelodyNote,nextDelay);
+}
+
+function toggleAudio(){
+  const btn=document.getElementById('audioBtn');
+  if(!audioOn){
+    audioOn=true;
+    btn.classList.add('on');
+    btn.textContent='♫';
+    startAudio();
+  } else {
+    audioOn=false;
+    btn.classList.remove('on');
+    btn.textContent='♪';
+    stopAudio();
+    clearTimeout(melodyTimer);
+  }
+}
+
+/* ═══════════════════════════════════════
+   FULLSCREEN
+═══════════════════════════════════════ */
+function toggleFS(){
+  if(!document.fullscreenElement&&!document.webkitFullscreenElement){
+    (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+  } else {
+    (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  }
+}
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+document.documentElement.style.setProperty('--accent', selTrad.col);
+document.documentElement.style.setProperty('--glow', selTrad.col+'38');
+buildTradGrid();
+applyTranslations();
+
+// Request device orientation
+window.addEventListener('deviceorientationabsolute',()=>{},{once:true,passive:true});
+if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+  // iOS 13+
+  document.querySelector('.fs-btn').addEventListener('click',()=>{
+    DeviceOrientationEvent.requestPermission().catch(()=>{});
+  },{once:true});
+}
+</script>
+</body>
+</html>
